@@ -227,7 +227,7 @@ function update(dt:number){
  const snakeMode=chase>.52;
  snakeCore.visible=snakeMode;snakeBelly.visible=snakeMode;
  tail.forEach(t=>t.visible=snakeMode);
- snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode?.78:1,5,dt);
+ snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode ? 0.78 : 1,5,dt);
 
  tail.forEach((s,i)=>{s.position.x=Math.sin(elapsed*3-i*.7)*(.2+i*.025);s.position.y=.32-i*.035+Math.cos(elapsed*3-i*.65)*.08});
  spawnT+=dt;
