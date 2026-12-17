@@ -203,7 +203,7 @@ function resetWorld(){
  for(let i=0;i<24;i++)spawnCoin((i%3)-1,-12-i*7);
 }
 function randomKind():HazardKind{const r=Math.random();return r<.42?'desk':r<.68?'stack':r<.86?'bar':'paper'}
-function start(){distance=0;speed=18;lane=0;jumpT=0;slideT=0;spawnT=0;paperAmmo=5;throwT=0;chase=.12;invulnerable=1;elapsed=0;player.position.set(0,0,3.2);player.scale.set(1,1,1);snake.position.set(0,0,-6);running=true;paused=false;$('ammo').textContent='05';$('distance').textContent='000';$('intro').style.display='none';$('over').style.display='none';$('pause').style.display='none';resetWorld();toast('দৌড় শুরু!')}
+function start(){distance=0;speed=18;lane=0;jumpT=0;slideT=0;spawnT=0;paperAmmo=5;throwT=0;chase=.12;invulnerable=1;elapsed=0;player.position.set(0,0,3.2);player.scale.set(1,1,1);snake.position.set(0,0,-6);running=true;paused=false;$('ammo').textContent='05';$('coins').textContent='000';$('distance').textContent='000';$('intro').style.display='none';$('over').style.display='none';$('pause').style.display='none';resetWorld();toast('দৌড় শুরু!')}
 function togglePause(){if(!running)return;paused=!paused;$('pause').style.display=paused?'grid':'none'}
 function end(){if(!running)return;running=false;best=Math.max(best,Math.floor(distance));localStorage.setItem('dhora-best',String(best));$('finalDistance').textContent=Math.floor(distance)+' m';$('finalBest').textContent=best+' m';$('best').textContent=String(best).padStart(3,'0');$('over').style.display='grid'}
 $('start').addEventListener('click',start);$('again').addEventListener('click',start);$('resume').addEventListener('click',togglePause);
