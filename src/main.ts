@@ -9,7 +9,7 @@ app.innerHTML = `
   <div class="hud">
     <div class="topbar">
       <div class="brand">DHORA <b>KHA!</b><small>THE SCHOOL RUN</small></div>
-      <div class="stats"><div><small>DISTANCE</small><strong id="distance">000</strong></div><div><small>PAPER BALLS</small><strong id="ammo">05</strong></div><div><small>BEST</small><strong id="best">000</strong></div></div>
+      <div class="stats"><div><small>DISTANCE</small><strong id="distance">000</strong></div><div><small>PAPER BALLS</small><strong id="ammo">05</strong></div><div><small>COINS</small><strong id="coins">000</strong></div><div><small>BEST</small><strong id="best">000</strong></div></div>
     </div>
     <div class="mission"><span id="missionText">স্যার থেকে পালা!</span><div class="chase-track"><i id="chaseBar"></i></div><small id="chaseLabel">SNAKE MAN</small></div>
     <div class="bottom-hud"><div class="hint">A / ← → Move · Space / ↑ Jump · ↓ Slide · F Throw</div><div class="mobile-controls">
@@ -186,6 +186,7 @@ let lane=0, running=false, paused=false, distance=0, speed=18, jumpT=0, slideT=0
 const $=(id:string)=>document.getElementById(id)!;
 $('best').textContent=String(best).padStart(3,'0');
 $('missionText').textContent='স্যার থেকে পালা!';
+$('coins').textContent='000';
 
 function toast(msg:string){const el=$('toast');el.textContent=msg;el.classList.add('show');window.setTimeout(()=>el.classList.remove('show'),1100)}
 function setLane(d:number){if(!running||paused)return;lane=THREE.MathUtils.clamp(lane+d,-1,1)}
@@ -239,7 +240,7 @@ function update(dt:number){
  for(const c of coins){
   c.z+=speed*dt;c.mesh.position.z=c.z;c.mesh.rotation.y+=dt*2.8;
   if(!c.collected&&Math.abs(c.z-player.position.z)<.8&&Math.abs(c.mesh.position.x-player.position.x)<.78){
-   c.collected=true;scene.remove(c.mesh);coinCount++;$('missionText').textContent='কয়েন: '+coinCount+' · স্যার থেকে পালা!';
+   c.collected=true;scene.remove(c.mesh);coinCount++;$('coins').textContent=String(coinCount).padStart(3,'0');$('missionText').textContent='কয়েন: '+coinCount+' · স্যার থেকে পালা!';
   }
  }
  for(let i=coins.length-1;i>=0;i--)if(coins[i].collected||coins[i].z>13){scene.remove(coins[i].mesh);coins.splice(i,1)}
