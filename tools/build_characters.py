@@ -55,8 +55,12 @@ def curve(name, pts, radius, material):
 
 def export(name):
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,name), export_format='GLB', use_selection=True, export_apply=True)
+    filepath=os.path.join(OUT,name)
+    bpy.ops.export_scene.gltf(filepath=filepath, export_format='GLB', use_selection=True, export_apply=True)
     bpy.ops.object.select_all(action='DESELECT')
+    if not os.path.exists(filepath) or os.path.getsize(filepath) < 10000:
+        raise RuntimeError("GLB export failed or produced an unexpectedly small file: "+filepath)
+    print("Verified", name, "size:", os.path.getsize(filepath), "bytes")
 
 def build_shuvro():
     clear()
