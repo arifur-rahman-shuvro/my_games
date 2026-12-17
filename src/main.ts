@@ -61,7 +61,9 @@ const mats = {
   pants: mat('#eee9dc'), black: mat('#171717'), shoe: mat('#272b31'), desk: mat('#8d6040'),
   metal: mat('#586675', .48, .5), paper: mat('#f4f0e3'), green: mat('#4e9b68'),
   red: mat('#b84b3f'), yellow: mat('#e4b64e'), snake: mat('#3d8b57'), belly: mat('#c5c78d'),
-  eye: mat('#f8f4dc'), iris: mat('#a82e25'), board: mat('#245a4b')
+  eye: mat('#f8f4dc'), iris: mat('#a82e25'), board: mat('#245a4b'),
+  panjabi: mat('#f2e7cb'), pajama: mat('#f5f0e4'), pattern: mat('#b64c91'),
+  gold: mat('#ffc83d', .32, .45), glasses: mat('#4d3b76', .35, .35), tongue: mat('#e85b79')
 };
 function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x=0, y=0, z=0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
@@ -108,17 +110,45 @@ for(const x of [-.13,.13]){sphere(head,.035,mats.eye,x,.035,.3);sphere(head,.015
 box(player,.25,.76,.29,mats.pants,-.2,.48,0);box(player,.25,.76,.29,mats.pants,.2,.48,0);
 box(player,.3,.16,.43,mats.shoe,-.2,.1,.08);box(player,.3,.16,.43,mats.shoe,.2,.1,.08);
 const arms:THREE.Mesh[]=[];
-for(const x of [-.53,.53]){const arm=box(player,.2,.7,.22,mats.shirt,x,1.36,0);arm.rotation.z=x<0?-.16:.16;arms.push(arm)}
+for(const x of [-.53,.53]){
+ const shoulder=sphere(player,.16,mats.shirt,x,1.68,0,1,1,1);
+ const arm=cylinder(player,.105,.13,.62,mats.shirt,x,1.34,0);
+ arm.rotation.z=x<0?-.16:.16;arms.push(arm);
+ sphere(player,.11,mats.skin,x,1.02,.015);
+}
+const legs:THREE.Group[]=[];
+for(const x of [-.2,.2]){
+ const leg=new THREE.Group();leg.position.set(x,.82,0);player.add(leg);
+ box(leg,.27,.72,.3,mats.pants,0,-.2,0);
+ box(leg,.31,.14,.48,mats.shoe,0,-.62,.08);
+ sphere(leg,.09,mats.skin,0,-.58,.28);
+ legs.push(leg);
+}
+for(const x of [-.26,.26]) box(player,.16,.24,.025,mat('#d6d1c8'),x,.65,.16);
 // Snake Man: teacher torso, expressive face, hood and articulated coiling tail.
 const snake = new THREE.Group(); scene.add(snake); snake.position.set(0,0,-6);
 const snakeBody = new THREE.Group();snake.add(snakeBody);
 cylinder(snakeBody,.4,.52,1.3,mats.snake,0,1.05,0);
 sphere(snakeBody,.43,mats.belly,0,1.02,.27,.88,1,.34);
-box(snakeBody,.68,.72,.38,mat('#263c34'),0,1.8,0);
+const villainTorso=box(snakeBody,.78,1.05,.42,mats.panjabi,0,1.72,0);
+box(snakeBody,.16,.26,.46,mats.pattern,0,2.03,.225);
+for(const y of [1.35,1.48,2.12]) box(snakeBody,.84,.055,.44,mats.pattern,0,y,.01);
+for(const x of [-.23,.23]) box(snakeBody,.28,.76,.32,mats.pajama,x,.48,0);
+for(const x of [-.53,.53]) {
+ const sleeve=cylinder(snakeBody,.12,.15,.78,mats.panjabi,x,1.78,0);
+ sleeve.rotation.z=x<0?-.42:.42;
+ box(snakeBody,.27,.12,.31,mats.pattern,x,1.4,0);
+}
+
 const snakeHead = new THREE.Group();snakeHead.position.set(0,2.42,.04);snakeBody.add(snakeHead);
 sphere(snakeHead,.43,mats.snake,0,0,0,1.12,.92,.85);
 sphere(snakeHead,.18,mats.belly,0,-.19,.3,1,.48,.42);
-for(const x of [-.17,.17]){sphere(snakeHead,.13,mats.eye,x,.1,.32);sphere(snakeHead,.065,mats.iris,x,.1,.43);sphere(snakeHead,.025,mats.black,x,.1,.48)}
+for(const x of [-.17,.17]){
+ sphere(snakeHead,.13,mats.eye,x,.1,.32);sphere(snakeHead,.065,mats.iris,x,.1,.43);sphere(snakeHead,.025,mats.black,x,.1,.48);
+ box(snakeHead,.27,.045,.045,mats.glasses,x,.23,.37);
+}
+box(snakeHead,.57,.045,.055,mats.glasses,0,.23,.34);
+const tongue=cylinder(snakeHead,.025,.045,.42,mats.tongue,0,-.12,.55);tongue.rotation.x=Math.PI/2;
 for(const x of [-.31,.31]){const fang=cylinder(snakeHead,.015,.06,.2,mats.eye,x,-.22,.37);fang.rotation.z=x>0?-.22:.22}
 const hood = new THREE.Mesh(new THREE.TorusGeometry(.48,.12,8,18,Math.PI),mats.snake);hood.position.set(0,.12,-.05);hood.rotation.z=Math.PI;snakeHead.add(hood);
 const tail:THREE.Mesh[]=[];
@@ -128,6 +158,15 @@ const snakeScales:THREE.Mesh[]=[];
 for(let i=0;i<9;i++){const s=sphere(snake,.045,mat('#a9c779'),Math.sin(i*1.7)*.22,.55+Math.cos(i)*.12,1.15+i*.48);snakeScales.push(s)}
 
 const hazards:Hazard[]=[];
+type Coin={mesh:THREE.Group;z:number;lane:number;collected:boolean};
+const coins:Coin[]=[];
+let coinCount=0;
+function spawnCoin(l:number,z:number){
+ const g=new THREE.Group();g.position.set(l*2.05,1.15,z);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.23,.075,8,20),mats.gold);ring.rotation.y=Math.PI/2;ring.castShadow=true;g.add(ring);
+ const glint=sphere(g,.055,mats.paper,0,.0,.02);scene.add(g);coins.push({mesh:g,z,lane:l,collected:false});
+}
+
 function deskObstacle(lane:number,z:number,kind:HazardKind):Hazard {
  const g=new THREE.Group();g.position.set(lane*2.05,0,z);
  if(kind==='desk'){
@@ -146,6 +185,8 @@ function deskObstacle(lane:number,z:number,kind:HazardKind):Hazard {
 let lane=0, running=false, paused=false, distance=0, speed=18, jumpT=0, slideT=0, spawnT=0, paperAmmo=5, throwT=0, chase=0, invulnerable=0, best=Number(localStorage.getItem('dhora-best')||0), last=0, elapsed=0;
 const $=(id:string)=>document.getElementById(id)!;
 $('best').textContent=String(best).padStart(3,'0');
+$('missionText').textContent='স্যার থেকে পালা!';
+
 function toast(msg:string){const el=$('toast');el.textContent=msg;el.classList.add('show');window.setTimeout(()=>el.classList.remove('show'),1100)}
 function setLane(d:number){if(!running||paused)return;lane=THREE.MathUtils.clamp(lane+d,-1,1)}
 function doJump(){if(running&&!paused&&jumpT<=0&&slideT<=0)jumpT=.82}
@@ -154,7 +195,12 @@ function throwPaper(){if(!running||paused||throwT>0)return;if(paperAmmo<=0){toas
 function act(a:string){if(a==='left')setLane(-1);if(a==='right')setLane(1);if(a==='jump')doJump();if(a==='slide')doSlide();if(a==='throw')throwPaper()}
 window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')act('left');if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')act('right');if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'||e.key===' ')act('jump');if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')act('slide');if(e.key==='f'||e.key==='F')act('throw');if(e.key==='Escape'&&running)togglePause()});
 game.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(b=>{const a=b.dataset.act!;b.addEventListener('pointerdown',e=>{e.preventDefault();act(a)})});
-function resetWorld(){hazards.forEach(h=>scene.remove(h.mesh));hazards.length=0;for(let i=0;i<16;i++){const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-16-i*10,randomKind())}}
+function resetWorld(){
+ hazards.forEach(h=>scene.remove(h.mesh));hazards.length=0;
+ coins.forEach(c=>scene.remove(c.mesh));coins.length=0;coinCount=0;
+ for(let i=0;i<16;i++){const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-16-i*10,randomKind())}
+ for(let i=0;i<24;i++)spawnCoin((i%3)-1,-12-i*7);
+}
 function randomKind():HazardKind{const r=Math.random();return r<.42?'desk':r<.68?'stack':r<.86?'bar':'paper'}
 function start(){distance=0;speed=18;lane=0;jumpT=0;slideT=0;spawnT=0;paperAmmo=5;throwT=0;chase=.12;invulnerable=1;elapsed=0;player.position.set(0,0,3.2);player.scale.set(1,1,1);snake.position.set(0,0,-6);running=true;paused=false;$('ammo').textContent='05';$('distance').textContent='000';$('intro').style.display='none';$('over').style.display='none';$('pause').style.display='none';resetWorld();toast('দৌড় শুরু!')}
 function togglePause(){if(!running)return;paused=!paused;$('pause').style.display=paused?'grid':'none'}
@@ -167,11 +213,30 @@ function update(dt:number){
  if(jumpT>0){jumpT=Math.max(0,jumpT-dt);player.position.y=Math.sin((.82-jumpT)/.82*Math.PI)*1.75}else player.position.y=0;
  if(slideT>0){slideT=Math.max(0,slideT-dt);player.scale.y=.52}else player.scale.y=THREE.MathUtils.damp(player.scale.y,1,18,dt);
  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-lane*.07,8,dt);
- const run=Math.sin(elapsed*speed*.72);player.rotation.x=slideT>0?-.12:Math.sin(elapsed*speed*.7)*.025;
+ const run=Math.sin(elapsed*speed*.72);
+ player.rotation.x=slideT>0?-.12:Math.sin(elapsed*speed*.7)*.025;
  arms[0].rotation.x=run*.55;arms[1].rotation.x=-run*.55;
+ legs[0].rotation.x=slideT>0?-.55:run*.72;
+ legs[1].rotation.x=slideT>0?-.55:-run*.72;
+ arms[0].rotation.z=slideT>0?-.9:-.16;arms[1].rotation.z=slideT>0?.9:.16;
+ torso.rotation.x=slideT>0?.48:0;
+
  snake.position.z=THREE.MathUtils.damp(snake.position.z,-6+chase*5,1.5,dt);snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
  tail.forEach((s,i)=>{s.position.x=Math.sin(elapsed*3-i*.7)*(.2+i*.025);s.position.y=.32-i*.035+Math.cos(elapsed*3-i*.65)*.08});
- spawnT+=dt;if(spawnT>Math.max(.72,1.35-distance*.0008)){spawnT=0;const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-105,randomKind());if(Math.random()<.16)deskObstacle(Math.max(-1,Math.min(1,l+(Math.random()<.5?-1:1))),-119,randomKind())}
+ spawnT+=dt;
+ if(spawnT>Math.max(.72,1.35-distance*.0008)){
+  spawnT=0;const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-105,randomKind());
+  if(Math.random()<.16)deskObstacle(Math.max(-1,Math.min(1,l+(Math.random()<.5?-1:1))),-119,randomKind());
+  for(let j=0;j<5;j++)spawnCoin(l,-92-j*2.5);
+ }
+ for(const c of coins){
+  c.z+=speed*dt;c.mesh.position.z=c.z;c.mesh.rotation.y+=dt*2.8;
+  if(!c.collected&&Math.abs(c.z-player.position.z)<.8&&Math.abs(c.mesh.position.x-player.position.x)<.78){
+   c.collected=true;scene.remove(c.mesh);coinCount++;$('missionText').textContent='কয়েন: '+coinCount+' · স্যার থেকে পালা!';
+  }
+ }
+ for(let i=coins.length-1;i>=0;i--)if(coins[i].collected||coins[i].z>13){scene.remove(coins[i].mesh);coins.splice(i,1)}
+
  for(const h of hazards){h.z+=speed*dt;h.mesh.position.z=h.z;if(h.z>12){scene.remove(h.mesh);h.hit=true;continue}if(h.hit)continue;
   const near=Math.abs(h.z-player.position.z)<.78&&Math.abs(h.mesh.position.x-player.position.x)<.83;
   if(near&&invulnerable<=0){
