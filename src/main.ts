@@ -167,6 +167,7 @@ const transformRings:THREE.Mesh[]=[];for(let i=0;i<3;i++){const ring=new THREE.M
 for(const x of [-.48,.48]){const arm=cylinder(snakeBody,.11,.14,.85,mats.snake,x,1.75,0);arm.rotation.z=x<0?-.55:.55}
 const snakeScales:THREE.Mesh[]=[];
 for(let i=0;i<9;i++){const s=sphere(snake,.045,mat('#a9c779'),Math.sin(i*1.7)*.22,.55+Math.cos(i)*.12,1.15+i*.48);snakeScales.push(s)}
+serpentCoil.visible=false;coilBelly.visible=false;tail.forEach(t=>t.visible=false);snakeScales.forEach(sc=>sc.visible=false);
 
 const hazards:Hazard[]=[];
 type Coin={mesh:THREE.Group;z:number;lane:number;collected:boolean};
