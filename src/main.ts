@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 type HazardKind = 'desk' | 'stack' | 'bar' | 'paper';
@@ -168,6 +169,22 @@ for(const x of [-.48,.48]){const arm=cylinder(snakeBody,.11,.14,.85,mats.snake,x
 const snakeScales:THREE.Mesh[]=[];
 for(let i=0;i<9;i++){const s=sphere(snake,.045,mat('#a9c779'),Math.sin(i*1.7)*.22,.55+Math.cos(i)*.12,1.15+i*.48);snakeScales.push(s)}
 serpentCoil.visible=false;coilBelly.visible=false;tail.forEach(t=>t.visible=false);snakeScales.forEach(sc=>sc.visible=false);
+const characterLoader=new GLTFLoader();
+let importedShuvro:THREE.Group|null=null;
+let importedSnakeHuman:THREE.Group|null=null;
+let importedSnakeForm:THREE.Group|null=null;
+characterLoader.load('/models/shuvro.glb',g=>{
+ importedShuvro=g.scene;importedShuvro.scale.setScalar(1);importedShuvro.rotation.y=Math.PI;
+ player.children.forEach(c=>c.visible=false);player.add(importedShuvro);
+},undefined,e=>console.warn('SHUVRO GLB unavailable; procedural fallback remains active.',e));
+characterLoader.load('/models/snake_man_human.glb',g=>{
+ importedSnakeHuman=g.scene;importedSnakeHuman.scale.setScalar(1);importedSnakeHuman.rotation.y=Math.PI;
+ snake.add(importedSnakeHuman);
+},undefined,e=>console.warn('Snake Man human GLB unavailable; procedural fallback remains active.',e));
+characterLoader.load('/models/snake_man_serpent.glb',g=>{
+ importedSnakeForm=g.scene;importedSnakeForm.scale.setScalar(1);importedSnakeForm.rotation.y=Math.PI;
+ importedSnakeForm.visible=false;snake.add(importedSnakeForm);
+},undefined,e=>console.warn('Snake Man serpent GLB unavailable; procedural fallback remains active.',e));
 
 const hazards:Hazard[]=[];
 type Coin={mesh:THREE.Group;z:number;lane:number;collected:boolean};
@@ -240,6 +257,8 @@ function update(dt:number){
  snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);
  snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
  const snakeMode=chase>.52;
+ if(importedSnakeHuman)importedSnakeHuman.visible=!snakeMode;
+ if(importedSnakeForm)importedSnakeForm.visible=snakeMode;
  snakeBody.visible=!snakeMode;
  transformRings.forEach((r,i)=>{r.visible=snakeMode;r.rotation.z=elapsed*(i%2?-.8:1.1);r.scale.setScalar(1+.08*Math.sin(elapsed*5+i));});
  snakeScales.forEach(sc=>sc.visible=snakeMode);
