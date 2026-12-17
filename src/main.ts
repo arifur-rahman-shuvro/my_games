@@ -140,7 +140,7 @@ for(const x of [-.53,.53]) {
  box(snakeBody,.27,.12,.31,mats.pattern,x,1.4,0);
 }
 
-const snakeHead = new THREE.Group();snakeHead.position.set(0,2.42,.04);snakeBody.add(snakeHead);
+const snakeHead = new THREE.Group();snakeHead.position.set(0,2.42,.04);snake.add(snakeHead);
 sphere(snakeHead,.43,mats.snake,0,0,0,1.12,.92,.85);
 sphere(snakeHead,.18,mats.belly,0,-.19,.3,1,.48,.42);
 for(const x of [-.17,.17]){
@@ -226,6 +226,7 @@ function update(dt:number){
  snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);
  snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
  const snakeMode=chase>.52;
+ snakeBody.visible=!snakeMode;
  snakeCore.visible=snakeMode;snakeBelly.visible=snakeMode;
  tail.forEach(t=>t.visible=snakeMode);
  snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode ? 0.78 : 1,5,dt);
