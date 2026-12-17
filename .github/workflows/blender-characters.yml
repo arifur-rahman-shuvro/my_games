@@ -25,6 +25,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/models/*.glb
+          printf '{\n  "generator": "Blender",\n  "assets": [\n    "shuvro.glb",\n    "snake_man_human.glb",\n    "snake_man_serpent.glb"\n  ]\n}\n' > public/models/manifest.json
+          git add public/models/manifest.json
           if git diff --cached --quiet; then
             echo "No generated model changes."
           else
