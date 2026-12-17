@@ -259,12 +259,12 @@ function update(dt:number){
  const snakeMode=chase>.52;
  if(importedSnakeHuman)importedSnakeHuman.visible=!snakeMode;
  if(importedSnakeForm)importedSnakeForm.visible=snakeMode;
- snakeBody.visible=!snakeMode;
+ snakeBody.visible=!snakeMode && !importedSnakeHuman;
  transformRings.forEach((r,i)=>{r.visible=snakeMode;r.rotation.z=elapsed*(i%2?-.8:1.1);r.scale.setScalar(1+.08*Math.sin(elapsed*5+i));});
- snakeScales.forEach(sc=>sc.visible=snakeMode);
+ snakeScales.forEach(sc=>sc.visible=snakeMode && !importedSnakeForm);
  snakeCore.visible=snakeMode;snakeBelly.visible=snakeMode;
- serpentCoil.visible=snakeMode;coilBelly.visible=snakeMode;
- tail.forEach(t=>t.visible=snakeMode);
+ serpentCoil.visible=snakeMode && !importedSnakeForm;coilBelly.visible=snakeMode && !importedSnakeForm;
+ tail.forEach(t=>t.visible=snakeMode && !importedSnakeForm);
  snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode ? 0.78 : 1,5,dt);
 
  tail.forEach((s,i)=>{s.position.x=Math.sin(elapsed*3-i*.7)*(.2+i*.025);s.position.y=.32-i*.035+Math.cos(elapsed*3-i*.65)*.08});
