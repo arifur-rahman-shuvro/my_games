@@ -128,8 +128,8 @@ for(const x of [-.26,.26]) box(player,.16,.24,.025,mat('#d6d1c8'),x,.65,.16);
 // Snake Man: teacher torso, expressive face, hood and articulated coiling tail.
 const snake = new THREE.Group(); scene.add(snake); snake.position.set(0,0,-6);
 const snakeBody = new THREE.Group();snake.add(snakeBody);
-cylinder(snakeBody,.4,.52,1.3,mats.snake,0,1.05,0);
-sphere(snakeBody,.43,mats.belly,0,1.02,.27,.88,1,.34);
+const snakeCore=cylinder(snakeBody,.4,.52,1.3,mats.snake,0,1.05,0);
+const snakeBelly=sphere(snakeBody,.43,mats.belly,0,1.02,.27,.88,1,.34);
 const villainTorso=box(snakeBody,.78,1.05,.42,mats.panjabi,0,1.72,0);
 box(snakeBody,.16,.26,.46,mats.pattern,0,2.03,.225);
 for(const y of [1.35,1.48,2.12]) box(snakeBody,.84,.055,.44,mats.pattern,0,y,.01);
@@ -221,7 +221,14 @@ function update(dt:number){
  arms[0].rotation.z=slideT>0?-.9:-.16;arms[1].rotation.z=slideT>0?.9:.16;
  torso.rotation.x=slideT>0?.48:0;
 
- snake.position.z=THREE.MathUtils.damp(snake.position.z,-6+chase*5,1.5,dt);snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
+ snake.position.z=THREE.MathUtils.damp(snake.position.z,-6+chase*5,1.5,dt);
+ snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);
+ snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
+ const snakeMode=chase>.52;
+ snakeCore.visible=snakeMode;snakeBelly.visible=snakeMode;
+ tail.forEach(t=>t.visible=snakeMode);
+ snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode?.78:1,5,dt);
+
  tail.forEach((s,i)=>{s.position.x=Math.sin(elapsed*3-i*.7)*(.2+i*.025);s.position.y=.32-i*.035+Math.cos(elapsed*3-i*.65)*.08});
  spawnT+=dt;
  if(spawnT>Math.max(.72,1.35-distance*.0008)){
