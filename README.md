@@ -1,8 +1,8 @@
 # DHORA KHA!
 
-A browser-based Bangladeshi school endless-runner prototype built with Vite, TypeScript and Three.js.
+A browser-based 3D endless-runner set in a Bangladeshi school, built with Vite, TypeScript and Three.js.
 
-## Run locally
+## Play locally
 ```bash
 npm install
 npm run dev
@@ -14,16 +14,22 @@ npm run build
 npm run preview
 ```
 
-## Deploy on Cloudflare Pages
-- Framework preset: Vite
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Production branch: `main`
+## Controls
+- Desktop: A / Left and D / Right to change lanes; Space / Up to jump; S / Down to slide; F to throw a paper ball.
+- Mobile: on-screen left, jump, slide, throw and right controls.
+- Escape pauses the run. Switching browser tabs pauses automatically.
 
-## Current prototype
-- Three-lane runner movement
-- Jump and collision loop
-- Keyboard controls and basic mobile touch controls
-- Stylized schoolyard scene and HUD
+## Gameplay
+- Three-lane school escape runner with a chase meter.
+- Procedural student character and Snake Man pursuer.
+- Classroom wings, schoolyard trees and repeating school scenery.
+- Desks, book stacks and overhead bars; jump or slide to avoid them.
+- Throw paper balls to push Snake Man back.
+- Distance score, saved best run, restart and catch sequence.
+- No login and no audio.
 
-Character reference-model integration, Snake Man chase, paper-ball attacks, polished animation/audio and final art assets remain follow-up work.
+## Deploy
+The GitHub Actions workflow builds the Vite app on pushes to `main`. It can deploy to Cloudflare Pages when the repository has `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets configured. Build output: `dist`.
+
+## Art status
+The current characters are procedural 3D approximations. Replace them with final rigged character models and animation assets to match the supplied character design precisely.
