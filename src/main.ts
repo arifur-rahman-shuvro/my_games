@@ -9,7 +9,7 @@ app.innerHTML = `
   <div class="hud">
     <div class="topbar">
       <div class="brand">DHORA <b>KHA!</b><small>THE SCHOOL RUN</small></div>
-      <div class="stats"><div><small>DISTANCE</small><strong id="distance">000</strong></div><div><small>PAPER BALLS</small><strong id="ammo">05</strong></div><div><small>COINS</small><strong id="coins">000</strong></div><div><small>BEST</small><strong id="best">000</strong></div></div>
+      <div class="stats"><button class="pause-btn" id="pauseBtn" aria-label="Pause game">Ⅱ</button><div><small>DISTANCE</small><strong id="distance">000</strong></div><div><small>PAPER BALLS</small><strong id="ammo">05</strong></div><div><small>COINS</small><strong id="coins">000</strong></div><div><small>BEST</small><strong id="best">000</strong></div></div>
     </div>
     <div class="mission"><span id="missionText">স্যার থেকে পালা!</span><div class="chase-track"><i id="chaseBar"></i></div><small id="chaseLabel">SNAKE MAN</small></div>
     <div class="bottom-hud"><div class="hint">A / ← → Move · Space / ↑ Jump · ↓ Slide · F Throw</div><div class="mobile-controls">
@@ -101,12 +101,18 @@ for(let z=8;z>-145;z-=17){makeTree(-11,z);makeTree(11,z)}
 const player = new THREE.Group(); player.position.set(0,0,3.2); scene.add(player);
 const torso = new THREE.Group(); torso.position.y=1.2; player.add(torso);
 box(torso,.78,.92,.42,mats.shirt,0,.35,0);
+box(torso,.2,.13,.055,mats.paper,0,.78,.225);box(torso,.055,.65,.035,mats.black,0,.34,.235);
+for(const by of [.62,.43,.24,.05])sphere(torso,.018,mats.gold,0,by,.258);
+box(torso,.19,.2,.035,mats.shirt,.23,.49,.23);box(torso,.2,.025,.04,mats.paper,.23,.59,.245);
 sphere(torso,.16,mats.skin,-.47,.56,0,.8,1,1);sphere(torso,.16,mats.skin,.47,.56,0,.8,1,1);
 const head = new THREE.Group();head.position.set(0,2.05,0);player.add(head);
 sphere(head,.34,mats.skin,0,0,0,1,.98,.92);
-sphere(head,.36,mats.black,0,.17,-.015,1,.56,1);
-sphere(head,.23,mats.black,0,-.18,.16,1,.56,.7);
-for(const x of [-.13,.13]){sphere(head,.035,mats.eye,x,.035,.3);sphere(head,.015,mats.black,x,.035,.33)}
+sphere(head,.37,mats.black,0,.18,-.035,1.02,.58,1.02);
+sphere(head,.22,mats.black,-.18,.2,.09,.9,.45,.7);sphere(head,.2,mats.black,.16,.24,.08,.9,.42,.72);
+sphere(head,.13,mats.black,-.04,.29,.19,1.3,.5,.42);sphere(head,.23,mats.black,0,-.18,.16,1,.56,.7);
+for(const x of [-.13,.13]){sphere(head,.047,mats.eye,x,.045,.3,1,.72,.45);sphere(head,.022,mats.black,x,.045,.335);box(head,.105,.035,.045,mats.black,x,.125,.29);}
+sphere(head,.045,mats.skin,0,-.035,.32,.75,.8,1.2);box(head,.14,.025,.035,mats.black,0,-.125,.31);
+for(const x of [-.34,.34])sphere(head,.075,mats.skin,x,-.015,0,.7,1,1);
 box(player,.25,.76,.29,mats.pants,-.2,.48,0);box(player,.25,.76,.29,mats.pants,.2,.48,0);
 box(player,.3,.16,.43,mats.shoe,-.2,.1,.08);box(player,.3,.16,.43,mats.shoe,.2,.1,.08);
 const arms:THREE.Mesh[]=[];
@@ -124,7 +130,8 @@ for(const x of [-.2,.2]){
  sphere(leg,.09,mats.skin,0,-.58,.28);
  legs.push(leg);
 }
-for(const x of [-.26,.26]) box(player,.16,.24,.025,mat('#d6d1c8'),x,.65,.16);
+for(const x of [-.26,.26]){box(player,.16,.24,.025,mat('#d6d1c8'),x,.65,.16);box(player,.29,.3,.035,mats.pants,x*2,.53,.17);box(player,.3,.035,.045,mat('#c9c4b8'),x*2,.68,.19);}
+box(player,.13,.12,.045,mats.metal,.48,1.48,.12);
 // Snake Man: teacher torso, expressive face, hood and articulated coiling tail.
 const snake = new THREE.Group(); scene.add(snake); snake.position.set(0,0,-6);
 const snakeBody = new THREE.Group();snake.add(snakeBody);
@@ -153,6 +160,10 @@ for(const x of [-.31,.31]){const fang=cylinder(snakeHead,.015,.06,.2,mats.eye,x,
 const hood = new THREE.Mesh(new THREE.TorusGeometry(.48,.12,8,18,Math.PI),mats.snake);hood.position.set(0,.12,-.05);hood.rotation.z=Math.PI;snakeHead.add(hood);
 const tail:THREE.Mesh[]=[];
 for(let i=0;i<6;i++){const seg=sphere(snake,.34-i*.035,mats.snake,Math.sin(i*.5)*.25,.32-i*.035,1.05+i*.56,1,1,1);tail.push(seg)}
+const coilCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.05,.45,.05),new THREE.Vector3(.5,.2,.65),new THREE.Vector3(.72,.2,1.45),new THREE.Vector3(.18,.18,2.2),new THREE.Vector3(-.62,.18,2.85),new THREE.Vector3(-.72,.18,3.65),new THREE.Vector3(-.05,.22,4.25),new THREE.Vector3(.75,.25,4.8)]);
+const serpentCoil=new THREE.Mesh(new THREE.TubeGeometry(coilCurve,56,.29,12,false),mats.snake);serpentCoil.castShadow=true;snake.add(serpentCoil);
+const coilBelly=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.05,.45,.27),new THREE.Vector3(.5,.2,.88),new THREE.Vector3(.72,.2,1.68),new THREE.Vector3(.18,.18,2.43),new THREE.Vector3(-.62,.18,3.08),new THREE.Vector3(-.72,.18,3.88),new THREE.Vector3(-.05,.22,4.48),new THREE.Vector3(.75,.25,5.03)]),56,.105,8,false),mats.belly);coilBelly.castShadow=true;snake.add(coilBelly);
+const transformRings:THREE.Mesh[]=[];for(let i=0;i<3;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.9+i*.16,.025,8,40),new THREE.MeshBasicMaterial({color:i===1?0xffd56b:0x8cf0b0,transparent:true,opacity:.72}));ring.rotation.x=Math.PI/2;ring.position.set(0,.55+i*.48,1.25);ring.visible=false;snake.add(ring);transformRings.push(ring);}
 for(const x of [-.48,.48]){const arm=cylinder(snakeBody,.11,.14,.85,mats.snake,x,1.75,0);arm.rotation.z=x<0?-.55:.55}
 const snakeScales:THREE.Mesh[]=[];
 for(let i=0;i<9;i++){const s=sphere(snake,.045,mat('#a9c779'),Math.sin(i*1.7)*.22,.55+Math.cos(i)*.12,1.15+i*.48);snakeScales.push(s)}
@@ -185,6 +196,7 @@ function deskObstacle(lane:number,z:number,kind:HazardKind):Hazard {
 let lane=0, running=false, paused=false, distance=0, speed=18, jumpT=0, slideT=0, spawnT=0, paperAmmo=5, throwT=0, chase=0, invulnerable=0, best=Number(localStorage.getItem('dhora-best')||0), last=0, elapsed=0;
 const $=(id:string)=>document.getElementById(id)!;
 $('best').textContent=String(best).padStart(3,'0');
+$('pauseBtn').addEventListener('click',()=>{if(running)togglePause()});
 $('missionText').textContent='স্যার থেকে পালা!';
 $('coins').textContent='000';
 
@@ -217,6 +229,7 @@ function update(dt:number){
  const run=Math.sin(elapsed*speed*.72);
  player.rotation.x=slideT>0?-.12:Math.sin(elapsed*speed*.7)*.025;
  arms[0].rotation.x=run*.55;arms[1].rotation.x=-run*.55;
+ if(throwT>0){arms[1].rotation.x=-1.35;arms[1].rotation.z=.95}else if(jumpT>0){arms[0].rotation.x=-1.8;arms[1].rotation.x=-1.8}
  legs[0].rotation.x=slideT>0?-.55:run*.72;
  legs[1].rotation.x=slideT>0?-.55:-run*.72;
  arms[0].rotation.z=slideT>0?-.9:-.16;arms[1].rotation.z=slideT>0?.9:.16;
@@ -227,7 +240,10 @@ function update(dt:number){
  snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
  const snakeMode=chase>.52;
  snakeBody.visible=!snakeMode;
+ transformRings.forEach((r,i)=>{r.visible=snakeMode;r.rotation.z=elapsed*(i%2?-.8:1.1);r.scale.setScalar(1+.08*Math.sin(elapsed*5+i));});
+ snakeScales.forEach(sc=>sc.visible=snakeMode);
  snakeCore.visible=snakeMode;snakeBelly.visible=snakeMode;
+ serpentCoil.visible=snakeMode;coilBelly.visible=snakeMode;
  tail.forEach(t=>t.visible=snakeMode);
  snakeBody.scale.y=THREE.MathUtils.damp(snakeBody.scale.y,snakeMode ? 0.78 : 1,5,dt);
 
