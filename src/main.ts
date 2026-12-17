@@ -1,66 +1,191 @@
 import * as THREE from 'three';
 import './style.css';
 
+type HazardKind = 'desk' | 'stack' | 'bar' | 'paper';
+type Hazard = { mesh: THREE.Group; lane: number; z: number; kind: HazardKind; hit: boolean };
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
 <div class="game">
   <div class="hud">
-    <div class="top"><div class="brand">DHORA <span>KHA!</span></div><div class="score"><small>DISTANCE</small><strong id="score">000</strong></div></div>
-    <div class="bottom"><div class="hint">← → Move · ↑ Jump · ↓ Slide</div><div class="controls"><button data-act="left">←</button><button data-act="jump">↑</button><button data-act="right">→</button></div></div>
+    <div class="topbar">
+      <div class="brand">DHORA <b>KHA!</b><small>THE SCHOOL RUN</small></div>
+      <div class="stats"><div><small>DISTANCE</small><strong id="distance">000</strong></div><div><small>PAPER BALLS</small><strong id="ammo">05</strong></div><div><small>BEST</small><strong id="best">000</strong></div></div>
+    </div>
+    <div class="mission"><span id="missionText">স্যার থেকে পালা!</span><div class="chase-track"><i id="chaseBar"></i></div><small id="chaseLabel">SNAKE MAN</small></div>
+    <div class="bottom-hud"><div class="hint">A / ← → Move · Space / ↑ Jump · ↓ Slide · F Throw</div><div class="mobile-controls">
+      <button data-act="left" aria-label="Left">←</button><button data-act="jump" aria-label="Jump">↑</button><button data-act="slide" aria-label="Slide">↓</button><button data-act="throw" aria-label="Throw">●</button><button data-act="right" aria-label="Right">→</button>
+    </div></div>
   </div>
-  <div class="overlay" id="intro"><div class="panel"><div class="eyebrow">A BANGLADESHI SCHOOL RUNNER</div><h1>DHORA <span style="color:#ffc857">KHA!</span></h1><p>স্যার পেছনে! দৌড়া, লাফ দে, আর কাগজের বল এড়িয়ে চল!</p><button class="start" id="start">দৌড় শুরু কর!</button></div></div>
-  <div class="overlay" id="over" style="display:none"><div class="panel"><div class="eyebrow">CAUGHT!</div><h1>ধরা খাইছস!</h1><p id="final">কিচ্ছু পড়ি নাই সত্যি। না না পড়ার কথা বলিস না</p><button class="start" id="again">আবার খেলি</button></div></div>
+  <div class="overlay" id="intro"><div class="panel">
+    <div class="eyebrow">A BANGLADESHI SCHOOL ESCAPE</div><h1>DHORA <span>KHA!</span></h1>
+    <p class="bangla">স্যার পেছনে! ক্লাসরুম, করিডর আর স্কুলের মাঠ পেরিয়ে পালা।</p>
+    <div class="howto"><div><b>← →</b><small>LANE CHANGE</small></div><div><b>↑</b><small>JUMP</small></div><div><b>↓</b><small>SLIDE</small></div><div><b>F / ●</b><small>THROW</small></div></div>
+    <button class="start" id="start">দৌড় শুরু কর!</button><p class="tiny">No login · No audio · Play with keyboard or touch</p>
+  </div></div>
+  <div class="overlay" id="pause" style="display:none"><div class="panel compact"><div class="eyebrow">TAKE A BREATH</div><h1>PAUSED</h1><button class="start" id="resume">আবার দৌড়া!</button></div></div>
+  <div class="overlay" id="over" style="display:none"><div class="panel">
+    <div class="eyebrow">THE TEACHER CAUGHT YOU</div><h1>ধরা খাইছস!</h1><p class="bangla quote">“কিচ্ছু পড়ি নাই সত্যি। না না পড়ার কথা বলিস না”</p>
+    <div class="result"><div><small>DISTANCE</small><strong id="finalDistance">0 m</strong></div><div><small>BEST RUN</small><strong id="finalBest">0 m</strong></div></div>
+    <button class="start" id="again">আবার খেলি</button>
+  </div></div>
+  <div class="toast" id="toast"></div>
+  <div class="crosshair">DHORA KHA! <span>•</span> RUN!</div>
 </div>`;
 
 const game = document.querySelector('.game') as HTMLDivElement;
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#a8c8d9'); scene.fog = new THREE.Fog('#a8c8d9', 22, 85);
-const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, .1, 150);
-camera.position.set(0,5.2,10.5); camera.lookAt(0,1,0);
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true;
-renderer.outputColorSpace=THREE.SRGBColorSpace; game.prepend(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x536174,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.4); sun.position.set(-5,12,7); sun.castShadow=true; scene.add(sun);
-const mat=(color:string,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,120),mat('#777d72')); ground.rotation.x=-Math.PI/2; ground.position.z=-35; ground.receiveShadow=true; scene.add(ground);
-const road=new THREE.Mesh(new THREE.PlaneGeometry(8,120),mat('#454b55')); road.rotation.x=-Math.PI/2; road.position.set(0,.012,-35); scene.add(road);
-for(const x of [-1.33,1.33]) for(let z=12;z>-95;z-=8){const line=new THREE.Mesh(new THREE.BoxGeometry(.06,.025,3.5),mat('#e9e5ce'));line.position.set(x,.035,z);scene.add(line)}
-// Schoolyard walls and classroom blocks
-for(const side of [-1,1]){
- const wall=new THREE.Mesh(new THREE.BoxGeometry(3.8,4,90),mat(side<0?'#d9b78c':'#c6a47d')); wall.position.set(side*6,2,-34);scene.add(wall);
- for(let z=5;z>-78;z-=10){const win=new THREE.Mesh(new THREE.BoxGeometry(.08,1.2,1.5),mat('#4b7180'));win.position.set(side*4.05,2.4,z);scene.add(win)}
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9fc5d4');
+scene.fog = new THREE.Fog('#9fc5d4', 26, 105);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .1, 180);
+camera.position.set(0, 5.1, 11.5);
+camera.lookAt(0, 1.3, -2);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+game.prepend(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x5c5547, 2.15));
+const sun = new THREE.DirectionalLight(0xffedcf, 2.5);
+sun.position.set(-7, 15, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); sun.shadow.camera.left = -15; sun.shadow.camera.right = 15; sun.shadow.camera.top = 18; sun.shadow.camera.bottom = -18;
+scene.add(sun);
+const mat = (color: string | number, roughness = .86, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const mats = {
+  road: mat('#444b55'), lane: mat('#e6d8b5'), grass: mat('#66805d'), wall: mat('#d9b88e'),
+  trim: mat('#a97851'), window: mat('#477384', .35), skin: mat('#bd805e'), shirt: mat('#171c27'),
+  pants: mat('#eee9dc'), black: mat('#171717'), shoe: mat('#272b31'), desk: mat('#8d6040'),
+  metal: mat('#586675', .48, .5), paper: mat('#f4f0e3'), green: mat('#4e9b68'),
+  red: mat('#b84b3f'), yellow: mat('#e4b64e'), snake: mat('#3d8b57'), belly: mat('#c5c78d'),
+  eye: mat('#f8f4dc'), iris: mat('#a82e25'), board: mat('#245a4b')
+};
+function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x=0, y=0, z=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
 }
-// Player: stylized low-poly student placeholder until supplied character model is integrated
-const player=new THREE.Group(); scene.add(player); player.position.set(0,0,3);
-const skin=mat('#c98e68'), shirt=mat('#171b24'), pants=mat('#eee9dc'), black=mat('#171717');
-const body=new THREE.Mesh(new THREE.BoxGeometry(.72,.85,.38),shirt);body.position.y=1.35;player.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),skin);head.position.y=2.05;player.add(head);
-const hair=new THREE.Mesh(new THREE.SphereGeometry(.35,12,8),black);hair.scale.set(1,.52,1);hair.position.set(0,2.27,0);player.add(hair);
-const beard=new THREE.Mesh(new THREE.SphereGeometry(.25,12,8),black);beard.scale.set(1,.55,.75);beard.position.set(0,1.87,.13);player.add(beard);
-for(const x of [-.2,.2]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.3),pants);leg.position.set(x,.48,0);player.add(leg);const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.42),black);shoe.position.set(x,.12,.08);player.add(shoe)}
-const obstacles:THREE.Mesh[]=[]; const obstacleMat=mat('#d85c42');
-function spawnObstacle(z:number){const o=new THREE.Mesh(new THREE.BoxGeometry(.9,1.15,.75),obstacleMat);o.position.set((Math.floor(Math.random()*3)-1)*2, .58,z);o.castShadow=true;scene.add(o);obstacles.push(o)}
-for(let i=0;i<12;i++)spawnObstacle(-14-i*9);
-let lane=0, running=false, distance=0, jumping=0, speed=18, last=0, spawnClock=0;
-const scoreEl=document.querySelector('#score')!, intro=document.querySelector('#intro') as HTMLDivElement, over=document.querySelector('#over') as HTMLDivElement;
-function move(dir:number){if(!running)return;lane=Math.max(-1,Math.min(1,lane+dir))}
-function jump(){if(running&&jumping<=0)jumping=.78}
-function act(a:string){if(a==='left')move(-1);if(a==='right')move(1);if(a==='jump')jump();if(a==='slide'&&running)player.scale.y=.55}
-window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(-1);if(e.key==='ArrowRight'||e.key==='d')move(1);if(e.key==='ArrowUp'||e.key===' ')jump();if(e.key==='ArrowDown'||e.key==='s')player.scale.y=.55});
-window.addEventListener('keyup',e=>{if(['ArrowDown','s'].includes(e.key))player.scale.y=1});
-game.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(b=>{const a=b.dataset.act!;b.addEventListener('pointerdown',e=>{e.preventDefault();act(a)})});
-function start(){distance=0;speed=18;lane=0;jumping=0;player.position.set(0,0,3);player.scale.y=1;obstacles.forEach((o,i)=>o.position.set((Math.floor(Math.random()*3)-1)*2,.58,-14-i*9));running=true;intro.style.display='none';over.style.display='none'}
-document.querySelector('#start')!.addEventListener('click',start);document.querySelector('#again')!.addEventListener('click',start);
-function end(){running=false;over.style.display='grid'}
-function animate(t:number){requestAnimationFrame(animate);const dt=Math.min((t-last)/1000,.04)||0;last=t;
- if(running){distance+=dt*speed;speed=Math.min(27,18+distance*.012);scoreEl.textContent=String(Math.floor(distance)).padStart(3,'0');player.position.x=THREE.MathUtils.damp(player.position.x,lane*2,12,dt);
- if(jumping>0){jumping-=dt;player.position.y=Math.sin((.78-jumping)/.78*Math.PI)*1.65}else player.position.y=0;
- player.rotation.z=THREE.MathUtils.damp(player.rotation.z,(lane*-.08),8,dt);
- spawnClock+=dt;if(spawnClock>1.25){spawnObstacle(-88);spawnClock=0}
- for(const o of obstacles){o.position.z+=speed*dt;if(o.position.z>8){o.position.z=-90-Math.random()*25;o.position.x=(Math.floor(Math.random()*3)-1)*2}
- const close=Math.abs(o.position.z-player.position.z)<.65&&Math.abs(o.position.x-player.position.x)<.75;
- if(close&&player.position.y<.65&&player.scale.y>.8){end();break}}
+function sphere(parent: THREE.Object3D, r: number, material: THREE.Material, x=0,y=0,z=0, sx=1,sy=1,sz=1) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r,16,12),material); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.castShadow=true; parent.add(m); return m;
+}
+function cylinder(parent: THREE.Object3D, rt: number, rb: number, h: number, material: THREE.Material, x=0,y=0,z=0) {
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,12),material);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+}
+
+// Endless school road, classroom wings and repeating scenery.
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(44,180), mats.grass); floor.rotation.x=-Math.PI/2; floor.position.set(0,-.08,-62); floor.receiveShadow=true; scene.add(floor);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(8.2,180), mats.road); road.rotation.x=-Math.PI/2; road.position.set(0,0,-62); road.receiveShadow=true; scene.add(road);
+const laneMarks: THREE.Mesh[]=[];
+for (const x of [-1.36,1.36]) for(let z=15;z>-150;z-=8){const m=box(scene,.055,.025,3.5,mats.lane,x,.025,z);laneMarks.push(m)}
+const scenery: THREE.Group[]=[];
+function makeSchoolWing(side:number,z:number) {
+ const g=new THREE.Group();g.position.set(side*7.3,0,z);scene.add(g);
+ box(g,5.2,5.5,19,mats.wall,0,2.75,0);
+ box(g,5.25,.22,19,mats.trim,0,5.55,0);
+ for(let zz=-7;zz<=7;zz+=4){
+   box(g,.1,1.35,1.8,mats.trim,side<0?2.57:-2.57,3.35,zz);
+   box(g,.08,1.12,1.55,mats.window,side<0?2.64:-2.64,3.38,zz);
+   box(g,.16,.12,2,mats.paper,side<0?2.7:-2.7,2.72,zz);
  }
- renderer.render(scene,camera)}
+ box(g,1.5,2.2,.12,mats.board,side<0?2.65:-2.65,1.25,0);
+ scenery.push(g);
+}
+for(let z=10;z>-150;z-=19){makeSchoolWing(-1,z);makeSchoolWing(1,z)}
+// Goalposts, trees, flagpoles and school signage along the outside.
+function makeTree(x:number,z:number){const g=new THREE.Group();g.position.set(x,0,z);cylinder(g,.15,.22,1.8,mat('#76523b'),0,.9,0);sphere(g,1,mat('#477b4d'),0,2,0,1.15,1.25,1);sphere(g,.72,mat('#5d9257'),.35,2.55,.1);scene.add(g);scenery.push(g)}
+for(let z=8;z>-145;z-=17){makeTree(-11,z);makeTree(11,z)}
+// Player model: a stylised student with black hair, beard, black shirt and white trousers.
+const player = new THREE.Group(); player.position.set(0,0,3.2); scene.add(player);
+const torso = new THREE.Group(); torso.position.y=1.2; player.add(torso);
+box(torso,.78,.92,.42,mats.shirt,0,.35,0);
+sphere(torso,.16,mats.skin,-.47,.56,0,.8,1,1);sphere(torso,.16,mats.skin,.47,.56,0,.8,1,1);
+const head = new THREE.Group();head.position.set(0,2.05,0);player.add(head);
+sphere(head,.34,mats.skin,0,0,0,1,.98,.92);
+sphere(head,.36,mats.black,0,.17,-.015,1,.56,1);
+sphere(head,.23,mats.black,0,-.18,.16,1,.56,.7);
+for(const x of [-.13,.13]){sphere(head,.035,mats.eye,x,.035,.3);sphere(head,.015,mats.black,x,.035,.33)}
+box(player,.25,.76,.29,mats.pants,-.2,.48,0);box(player,.25,.76,.29,mats.pants,.2,.48,0);
+box(player,.3,.16,.43,mats.shoe,-.2,.1,.08);box(player,.3,.16,.43,mats.shoe,.2,.1,.08);
+const arms:THREE.Mesh[]=[];
+for(const x of [-.53,.53]){const arm=box(player,.2,.7,.22,mats.shirt,x,1.36,0);arm.rotation.z=x<0?-.16:.16;arms.push(arm)}
+// Snake Man: teacher torso, expressive face, hood and articulated coiling tail.
+const snake = new THREE.Group(); scene.add(snake); snake.position.set(0,0,-6);
+const snakeBody = new THREE.Group();snake.add(snakeBody);
+cylinder(snakeBody,.4,.52,1.3,mats.snake,0,1.05,0);
+sphere(snakeBody,.43,mats.belly,0,1.02,.27,.88,1,.34);
+box(snakeBody,.68,.72,.38,mat('#263c34'),0,1.8,0);
+const snakeHead = new THREE.Group();snakeHead.position.set(0,2.42,.04);snakeBody.add(snakeHead);
+sphere(snakeHead,.43,mats.snake,0,0,0,1.12,.92,.85);
+sphere(snakeHead,.18,mats.belly,0,-.19,.3,1,.48,.42);
+for(const x of [-.17,.17]){sphere(snakeHead,.13,mats.eye,x,.1,.32);sphere(snakeHead,.065,mats.iris,x,.1,.43);sphere(snakeHead,.025,mats.black,x,.1,.48)}
+for(const x of [-.31,.31]){const fang=cylinder(snakeHead,.015,.06,.2,mats.eye,x,-.22,.37);fang.rotation.z=x>0?-.22:.22}
+const hood = new THREE.Mesh(new THREE.TorusGeometry(.48,.12,8,18,Math.PI),mats.snake);hood.position.set(0,.12,-.05);hood.rotation.z=Math.PI;snakeHead.add(hood);
+const tail:THREE.Mesh[]=[];
+for(let i=0;i<6;i++){const seg=sphere(snake,.34-i*.035,mats.snake,Math.sin(i*.5)*.25,.32-i*.035,1.05+i*.56,1,1,1);tail.push(seg)}
+for(const x of [-.48,.48]){const arm=cylinder(snakeBody,.11,.14,.85,mats.snake,x,1.75,0);arm.rotation.z=x<0?-.55:.55}
+const snakeScales:THREE.Mesh[]=[];
+for(let i=0;i<9;i++){const s=sphere(snake,.045,mat('#a9c779'),Math.sin(i*1.7)*.22,.55+Math.cos(i)*.12,1.15+i*.48);snakeScales.push(s)}
+
+const hazards:Hazard[]=[];
+function deskObstacle(lane:number,z:number,kind:HazardKind):Hazard {
+ const g=new THREE.Group();g.position.set(lane*2.05,0,z);
+ if(kind==='desk'){
+   box(g,1.3,.16,.85,mats.desk,0,.9,0);for(const x of [-.52,.52])for(const zz of [-.3,.3])box(g,.09,.9,.09,mats.metal,x,.43,zz);
+   box(g,.5,.06,.36,mats.yellow,0,1.02,-.08);
+ }else if(kind==='stack'){
+   for(let i=0;i<3;i++)box(g,1.05,.22,.75,i%2?mats.green:mats.red,(i%2)*.08,.18+i*.22,0);
+ }else if(kind==='bar'){
+   for(const x of [-.58,.58])box(g,.12,1.55,.12,mats.metal,x,.78,0);
+   box(g,1.3,.16,.2,mats.yellow,0,1.35,0);
+ }else{
+   sphere(g,.22,mats.paper,0,.45,0,1,.82,1);for(let i=0;i<3;i++)box(g,.22,.025,.22,mats.paper,0,.45+i*.025,0);
+ }
+ scene.add(g);const h={mesh:g,lane,z,kind,hit:false};hazards.push(h);return h;
+}
+let lane=0, running=false, paused=false, distance=0, speed=18, jumpT=0, slideT=0, spawnT=0, paperAmmo=5, throwT=0, chase=0, invulnerable=0, best=Number(localStorage.getItem('dhora-best')||0), last=0, elapsed=0;
+const $=(id:string)=>document.getElementById(id)!;
+$('best').textContent=String(best).padStart(3,'0');
+function toast(msg:string){const el=$('toast');el.textContent=msg;el.classList.add('show');window.setTimeout(()=>el.classList.remove('show'),1100)}
+function setLane(d:number){if(!running||paused)return;lane=THREE.MathUtils.clamp(lane+d,-1,1)}
+function doJump(){if(running&&!paused&&jumpT<=0&&slideT<=0)jumpT=.82}
+function doSlide(){if(running&&!paused&&slideT<=0&&jumpT<=0)slideT=.72}
+function throwPaper(){if(!running||paused||throwT>0)return;if(paperAmmo<=0){toast('কাগজের বল শেষ!');return}paperAmmo--;throwT=.38;$('ammo').textContent=String(paperAmmo).padStart(2,'0');const ball=sphere(scene,.16,mats.paper,player.position.x,1.65,1.4);const start=ball.position.clone();const target=new THREE.Vector3(snake.position.x,2.1,snake.position.z+1.5);const duration=.5;let t=0;const animateBall=()=>{if(!ball.parent)return;t+=.035;ball.position.lerpVectors(start,target,Math.min(t/duration,1));ball.rotation.x+=.2;if(t>=duration){scene.remove(ball);if(running){chase=Math.max(0,chase-.16);toast('লাগছে! Snake Man পিছিয়ে গেল!')}}else requestAnimationFrame(animateBall)};animateBall()}
+function act(a:string){if(a==='left')setLane(-1);if(a==='right')setLane(1);if(a==='jump')doJump();if(a==='slide')doSlide();if(a==='throw')throwPaper()}
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')act('left');if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')act('right');if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'||e.key===' ')act('jump');if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')act('slide');if(e.key==='f'||e.key==='F')act('throw');if(e.key==='Escape'&&running)togglePause()});
+game.querySelectorAll<HTMLButtonElement>('[data-act]').forEach(b=>{const a=b.dataset.act!;b.addEventListener('pointerdown',e=>{e.preventDefault();act(a)})});
+function resetWorld(){hazards.forEach(h=>scene.remove(h.mesh));hazards.length=0;for(let i=0;i<16;i++){const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-16-i*10,randomKind())}}
+function randomKind():HazardKind{const r=Math.random();return r<.42?'desk':r<.68?'stack':r<.86?'bar':'paper'}
+function start(){distance=0;speed=18;lane=0;jumpT=0;slideT=0;spawnT=0;paperAmmo=5;throwT=0;chase=.12;invulnerable=1;elapsed=0;player.position.set(0,0,3.2);player.scale.set(1,1,1);snake.position.set(0,0,-6);running=true;paused=false;$('ammo').textContent='05';$('distance').textContent='000';$('intro').style.display='none';$('over').style.display='none';$('pause').style.display='none';resetWorld();toast('দৌড় শুরু!')}
+function togglePause(){if(!running)return;paused=!paused;$('pause').style.display=paused?'grid':'none'}
+function end(){if(!running)return;running=false;best=Math.max(best,Math.floor(distance));localStorage.setItem('dhora-best',String(best));$('finalDistance').textContent=Math.floor(distance)+' m';$('finalBest').textContent=best+' m';$('best').textContent=String(best).padStart(3,'0');$('over').style.display='grid'}
+$('start').addEventListener('click',start);$('again').addEventListener('click',start);$('resume').addEventListener('click',togglePause);
+function update(dt:number){
+ elapsed+=dt;distance+=speed*dt;speed=Math.min(31,18+distance*.009);chase=Math.min(1,chase+dt*(.008+distance*.000025));invulnerable=Math.max(0,invulnerable-dt);throwT=Math.max(0,throwT-dt);
+ $('distance').textContent=String(Math.floor(distance)).padStart(3,'0');$('chaseBar').style.width=(chase*100)+'%';$('missionText').textContent=chase>.78?'স্যার একদম পেছনে! বল ছুড়!':'স্যার থেকে পালা!';
+ player.position.x=THREE.MathUtils.damp(player.position.x,lane*2.05,13,dt);
+ if(jumpT>0){jumpT=Math.max(0,jumpT-dt);player.position.y=Math.sin((.82-jumpT)/.82*Math.PI)*1.75}else player.position.y=0;
+ if(slideT>0){slideT=Math.max(0,slideT-dt);player.scale.y=.52}else player.scale.y=THREE.MathUtils.damp(player.scale.y,1,18,dt);
+ player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-lane*.07,8,dt);
+ const run=Math.sin(elapsed*speed*.72);player.rotation.x=slideT>0?-.12:Math.sin(elapsed*speed*.7)*.025;
+ arms[0].rotation.x=run*.55;arms[1].rotation.x=-run*.55;
+ snake.position.z=THREE.MathUtils.damp(snake.position.z,-6+chase*5,1.5,dt);snake.position.x=THREE.MathUtils.damp(snake.position.x,player.position.x*.45,2,dt);snake.rotation.y=Math.sin(elapsed*2)*.09;snakeHead.rotation.x=Math.sin(elapsed*3)*.04;
+ tail.forEach((s,i)=>{s.position.x=Math.sin(elapsed*3-i*.7)*(.2+i*.025);s.position.y=.32-i*.035+Math.cos(elapsed*3-i*.65)*.08});
+ spawnT+=dt;if(spawnT>Math.max(.72,1.35-distance*.0008)){spawnT=0;const l=Math.floor(Math.random()*3)-1;deskObstacle(l,-105,randomKind());if(Math.random()<.16)deskObstacle(Math.max(-1,Math.min(1,l+(Math.random()<.5?-1:1))),-119,randomKind())}
+ for(const h of hazards){h.z+=speed*dt;h.mesh.position.z=h.z;if(h.z>12){scene.remove(h.mesh);h.hit=true;continue}if(h.hit)continue;
+  const near=Math.abs(h.z-player.position.z)<.78&&Math.abs(h.mesh.position.x-player.position.x)<.83;
+  if(near&&invulnerable<=0){
+   const safe=(h.kind==='bar'&&slideT>0)||(h.kind!=='bar'&&jumpT>0);
+   if(!safe){h.hit=true;chase=Math.min(1,chase+.22);invulnerable=.65;toast(h.kind==='bar'?'মাথা ঠুকলি!':'বাধায় ধাক্কা!');if(chase>=.99||distance>0&&chase>.94)end()}
+  }
+ }
+ for(let i=hazards.length-1;i>=0;i--)if(hazards[i].hit&&hazards[i].z>12){hazards.splice(i,1)}
+ for(const m of laneMarks){m.position.z+=speed*dt;if(m.position.z>15)m.position.z-=160}
+ for(const s of scenery){s.position.z+=speed*dt;if(s.position.z>25)s.position.z-=171}
+ camera.position.x=THREE.MathUtils.damp(camera.position.x,player.position.x*.2,2,dt);camera.lookAt(player.position.x*.12,1.2,-2);
+ if(chase>=1)end();
+}
+function animate(t:number){requestAnimationFrame(animate);const dt=Math.min((t-last)/1000,.04)||0;last=t;if(running&&!paused)update(dt);renderer.render(scene,camera)}
 requestAnimationFrame(animate);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)togglePause()});
